@@ -71,15 +71,16 @@ Add the following configuration to Prometheus static configuration :
         regex: ".+:.+:(.+)"
         replacement: "$1"
         target_label: __param_password
+      # instance = ip:port, so the RCON password stays out of the labels
+      - source_labels: [__address__]
+        regex: "(.+):(.+):.+"
+        replacement: "$1:$2"
+        target_label: instance
       - target_label: __address__
         replacement: <exporter-ip>:<exporter-port>
-
-    metric_relabel_configs:
-      - regex: "instance"
-        action: labeldrop
 ```
 
-The `instance` label is dropped because the exporter already stamps `ip` and `port` on every metric. Keeping it causes a label cross-product that multiplies your series count.
+Each scrape only returns the server it asked for, so every target gets its own series.
 
 ## How to access
 
