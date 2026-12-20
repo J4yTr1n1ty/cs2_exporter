@@ -4,7 +4,7 @@ const express = require('express');
 const app = express();
 
 const { metricsParamsSchema } = require('./utils/joi-schema');
-const { metrics, registry } = require('./utils/metrics');
+const { createMetrics } = require('./utils/metrics');
 const logger = require('./utils/logging');
 
 app.get('/', (req, res) => {
@@ -13,6 +13,7 @@ app.get('/', (req, res) => {
 
 app.get('/metrics', validator.query(metricsParamsSchema), async (req, res) => {
     const { ip, port, password } = req.query;
+    const { metrics, registry } = createMetrics();
 
     try {
         const client = await connect(ip, port, password, 5 * 1000);
@@ -50,8 +51,8 @@ app.get('/metrics', validator.query(metricsParamsSchema), async (req, res) => {
 
     } catch (err) {
         logger.error({ step: 'FETCH_METRICS', err: err.message }, 'error while fetching metrics from server');
-        // leave the other gauges at their last known value so a failed scrape doesn't
-        // zero out a graph — cs2_up is what should drive alerting on staleness
+        // only cs2_up is reported for a failed scrape; the other gauges are left out
+        // so graphs show a gap instead of a stale value
         metrics.up.set({ ip, port }, 0);
     } finally {
         res.set('Content-Type', registry.contentType);
